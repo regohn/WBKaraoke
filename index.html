@@ -78,7 +78,14 @@ aside{grid-row:1/3;grid-column:2;background:var(--deep);display:flex;flex-direct
 #phone header h1{font-size:30px}
 .row{display:flex;gap:10px}
 .row>button{flex:none}
-#paste{width:100%;min-height:68px;font-size:21px}
+#paste{width:100%}
+#findMsg{margin-top:10px}#findMsg:empty{display:none}
+#byLink>*+*{margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:32px}
+#results li{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:128px minmax(0,1fr);gap:10px 12px}
+#results img{width:128px;height:72px;object-fit:cover;border-radius:6px;background:var(--deep);display:block}
+#results .t{font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#results .acts{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#results iframe{grid-column:1/3;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:6px;background:#000}
 #msg{min-height:1.4em;font-weight:700}
 #msg.bad{color:var(--red)}#msg.good{color:var(--yellow)}
 #pNow{border-top:2px solid var(--line);padding-top:18px}
@@ -124,17 +131,21 @@ aside{grid-row:1/3;grid-column:2;background:var(--deep);display:flex;flex-direct
 <main id="phone" hidden>
   <header><div style="min-width:0"><h1>Add a song</h1><span class="soft" id="pNet">Connecting…</span></div></header>
   <div><label for="name">Your name</label><input id="name" maxlength="24" autocomplete="nickname" placeholder="So we can call you up"></div>
-  <form id="find">
-    <label for="q">1. Find it on YouTube</label>
-    <div class="row"><input id="q" placeholder="Song or artist" enterkeyhint="search"><button>Search</button></div>
-    <p class="soft" style="margin-top:8px">In YouTube, tap Share, then Copy link. Then come back here.</p>
-  </form>
-  <div>
-    <label>2. Send it to the console</label>
-    <button class="main" id="paste">Paste and send</button>
-    <form id="send" class="row" style="margin-top:10px"><input id="link" aria-label="YouTube link" placeholder="Or paste the link here" autocomplete="off"><button>Send</button></form>
-    <p id="msg" role="status" style="margin-top:10px"></p>
-  </div>
+  <section>
+    <form id="find">
+      <label for="q">Find a song</label>
+      <div class="row"><input id="q" placeholder="Song or artist" enterkeyhint="search" autocomplete="off"><button class="main">Search</button></div>
+    </form>
+    <p id="findMsg" class="soft" role="status"></p>
+    <ol id="results"></ol>
+  </section>
+  <details id="byLink">
+    <summary>Have a YouTube link?</summary>
+    <p class="soft">In YouTube, tap Share, then Copy link.</p>
+    <button id="paste">Paste and send</button>
+    <form id="send" class="row"><input id="link" aria-label="YouTube link" placeholder="Or paste the link here" autocomplete="off"><button>Send</button></form>
+    <p id="msg" role="status"></p>
+  </details>
   <section id="pNow"><p class="soft">Now singing</p><b id="pName"></b><p id="pTitle" class="clip"></p></section>
   <section><h2 style="font-size:24px">Up next</h2><ol id="pList"></ol></section>
 </main>
@@ -144,6 +155,7 @@ aside{grid-row:1/3;grid-column:2;background:var(--deep);display:flex;flex-direct
 /* ===== YOUR SETTINGS ===== */
 const ADMIN_PIN = '231812';             // opens the main console (digits only)
 const ROOM = 'A9CZUKST46Q5P3M9';       // links phones to your console; keep it the same for everyone
+const SEARCH_URL = window.KARAOKE_SEARCH || '';  // Apps Script web app URL (ends in /exec) for in-app search
 /* ========================= */
 // Free public message relays, all used at once, so any of them can be down.
 const BROKERS = window.KARAOKE_BROKERS || ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
@@ -337,7 +349,7 @@ function runPhone(){
   const room=ROOM;
   $('phone').hidden=false;
   let me=store.get('me',null);if(!me){me=rand(12);store.set('me',me)}
-  let state={rev:0,now:null,queue:[]},pending=null,timer=0;const up={};
+  let state={rev:0,now:null,queue:[]},waits=new Map(),retry=new Map();const up={};
   const guest='Guest '+(parseInt(me.replace(/\D/g,'')||'7',10)%90+10);
   $('name').value=store.get('name','');
   $('name').oninput=()=>{store.set('name',$('name').value)};
@@ -349,30 +361,68 @@ function runPhone(){
       if(t==='state'){let d;try{d=JSON.parse(m)}catch{return}
         if(!d||!(d.rev>state.rev)||!Array.isArray(d.queue))return;
         state=d;render();
-        if(pending&&(d.now?.id===pending.id||d.queue.some(s=>s.id===pending.id))){clearTimeout(timer);pending=null;$('link').value='';say('Sent! Your song is in the queue.','good')}
+        for(const [id,w] of waits)if(d.now?.id===id||d.queue.some(s=>s.id===id)){clearTimeout(w.timer);waits.delete(id);w.done(true)}
       }
     }});
   function status(){$('pNet').textContent=!net?.any()?'Connecting…':Object.values(up).some(Boolean)?'Console is on':'Console is offline'}
   function say(t,c=''){$('msg').textContent=t;$('msg').className=c}
 
+  // Sends one video, then calls done(true) when it shows up in the console's queue, or done(false).
+  function sendSong(vid,done){
+    const name=clean($('name').value,24)||guest,id=retry.get(vid)||rand(12);
+    retry.delete(vid);
+    net.send('req',{t:'add',id,vid,name,by:me});
+    waits.set(id,{done,timer:setTimeout(()=>{waits.delete(id);retry.set(vid,id);done(false)},8000)});
+  }
   function throwLink(text){
-    const name=clean($('name').value,24)||guest;
     const vid=videoId(text);
     if(!vid){say(text.trim()?'That isn’t a YouTube video link. In YouTube, tap Share, then Copy link.':'Nothing copied yet. In YouTube, tap Share, then Copy link.','bad');return}
-    if(pending?.vid!==vid)pending={id:rand(12),vid};
     $('link').value='https://youtu.be/'+vid;
     say('Sending…');
-    net.send('req',{t:'add',id:pending.id,vid,name,by:me});
-    clearTimeout(timer);
-    timer=setTimeout(()=>{if(pending)say('The console didn’t answer. Check that it’s open, then tap Send again.','bad')},8000);
+    sendSong(vid,ok=>{if(ok)$('link').value='';ok?say('Sent! Your song is in the queue.','good'):say('The console didn’t answer. Check that it’s open, then tap Send again.','bad')});
   }
   $('paste').onclick=async()=>{
     let t;try{t=await navigator.clipboard.readText()}catch{say('Your browser blocked pasting. Press and hold the box above, tap Paste, then Send.','bad');$('link').focus();return}
     throwLink(t);
   };
   $('send').onsubmit=e=>{e.preventDefault();throwLink($('link').value)};
-  $('find').onsubmit=e=>{e.preventDefault();const q=clean($('q').value,100);if(!q){$('q').focus();return}
-    window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(/karaoke|videoke/i.test(q)?q:q+' karaoke'),'_blank','noopener')};
+  let searchNo=0;
+  const found=t=>{$('findMsg').textContent=t};
+  function useLink(t){found(t);$('byLink').open=true}
+  $('find').onsubmit=async e=>{
+    e.preventDefault();
+    const q=clean($('q').value,100);if(!q){$('q').focus();return}
+    if(!SEARCH_URL){
+      window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(/karaoke|videoke/i.test(q)?q:q+' karaoke'),'_blank','noopener');
+      useLink('YouTube opened in a new tab. Copy the song’s link, then paste it below.');return;
+    }
+    $('q').blur();const n=++searchNo;$('results').replaceChildren();found('Searching…');
+    let d;try{d=await (await fetch(SEARCH_URL+'?q='+encodeURIComponent(q))).json()}catch{d={error:'failed'}}
+    if(n!==searchNo)return;
+    if(!Array.isArray(d.items))return useLink(d.error==='quota'?'Today’s song searches are used up. You can still paste a YouTube link below.':'Search didn’t work. Try again, or paste a YouTube link below.');
+    const items=d.items.filter(v=>/^[\w-]{11}$/.test(v.id));
+    found(items.length?'Results from YouTube':'No karaoke videos found. Try the artist’s name too.');
+    items.forEach(showResult);
+  };
+  function showResult(v){
+    const li=el('li'),img=el('img'),t=el('div'),a=el('div',null,'acts'),pre=el('button','Preview'),add=el('button','Add','main');
+    img.src='https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg';img.alt='';img.loading='lazy';
+    t.append(el('div',v.title,'t'),Object.assign(el('div',[v.length,v.channel].filter(Boolean).join(', '),'soft clip')));
+    pre.onclick=()=>{
+      const open=li.querySelector('iframe');
+      $('results').querySelectorAll('iframe').forEach(f=>{f.parentNode.querySelector('.acts button').textContent='Preview';f.remove()});
+      if(open)return;
+      const f=el('iframe');f.title='Preview: '+v.title;f.allow='autoplay; encrypted-media; fullscreen';
+      f.src='https://www.youtube.com/embed/'+v.id+'?autoplay=1&playsinline=1&rel=0';
+      li.insertBefore(f,a);pre.textContent='Close preview';
+    };
+    add.onclick=()=>{
+      add.disabled=true;add.textContent='Sending…';
+      sendSong(v.id,ok=>{add.disabled=false;add.className=ok?'':'main';add.textContent=ok?'Added. Add again?':'Try again';
+        if(!ok)found('The console didn’t answer. Check that it’s open.')});
+    };
+    a.append(pre,add);li.append(img,t,a);$('results').append(li);
+  }
 
   function render(){
     $('pName').textContent=state.now?state.now.name:'Nobody yet';$('pTitle').textContent=state.now?state.now.title:'';
