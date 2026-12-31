@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#101c8c">
+<title>Karaoke Queue</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{--blue:#101c8c;--deep:#0a1160;--line:#3a48c4;--soft:#c3caff;--yellow:#ffe14a;--ink:#0a1160;--red:#ff8d8d;
+  --show:"Lilita One","Arial Black",sans-serif;--body:Figtree,system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--blue);color:#fff;font:400 17px/1.4 var(--body)}
+h1,h2,p{margin:0}
+h1,h2{font-family:var(--show);font-weight:400;line-height:1.1}
+button,input,.btn{font:inherit;border-radius:10px;min-height:48px;padding:10px 18px}
+button,.btn{border:2px solid var(--line);background:transparent;color:#fff;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button:hover,.btn:hover{border-color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.main{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+input{border:2px solid var(--line);background:var(--deep);color:#fff;width:100%;min-width:0}
+input::placeholder{color:#a4adf2}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+label{display:block;font-weight:700;margin-bottom:6px}
+.soft{color:var(--soft)}
+.clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol{list-style:none;margin:0;padding:0}
+
+/* landing */
+#home{min-height:100%;display:grid;place-content:center;gap:28px;padding:24px;max-width:460px;margin:auto}
+#home h1{font-size:clamp(44px,12vw,72px)}
+#login{display:grid;gap:16px;width:min(360px,calc(100vw - 48px))}
+#loginMsg{color:var(--red);font-weight:700}
+
+/* console */
+#console{height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,25vw,440px);grid-template-rows:minmax(0,1fr) auto}
+#stage{position:relative;background:#000;min-width:0;min-height:0}
+#playerBox,#playerBox iframe{width:100%;height:100%;display:block;border:0}
+#card{height:100%;background:var(--blue);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:18px;padding:6vw}
+#cardName{font-size:clamp(48px,9vw,150px);max-width:100%;overflow-wrap:anywhere;padding-bottom:.08em}
+#cardName.wipe{background:linear-gradient(90deg,var(--yellow) 50%,#fff 50%) 100% 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:wipe 6s linear forwards}
+@keyframes wipe{to{background-position:0 0}}
+#cardTop,#cardSub{font-size:clamp(20px,2.2vw,34px);max-width:32ch}
+aside{grid-row:1/3;grid-column:2;background:var(--deep);display:flex;flex-direction:column;min-height:0}
+#join{display:flex;gap:16px;align-items:center;padding:18px;border-bottom:2px solid var(--line)}
+#qr{flex:none;width:clamp(116px,10vw,170px);background:#fff;border-radius:8px;overflow:hidden}
+#qr svg{display:block;width:100%;height:auto}
+#code{font-size:15px;overflow-wrap:anywhere;color:var(--yellow)}
+#list{overflow:auto;flex:1;padding:0 18px}
+#list li{padding:13px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
+#list b{font-size:21px}
+#list button{min-height:40px;min-width:40px;padding:4px 10px}
+#list .acts{display:flex;gap:6px}
+#empty{padding:22px 0}
+#addHere{display:flex;gap:8px;padding:14px 18px;border-top:2px solid var(--line)}
+#bar button{padding:8px 12px;font-size:15px}
+#bar{display:flex;align-items:center;gap:8px;padding:12px 18px;background:var(--deep);flex-wrap:wrap}
+#nowText{flex:1;min-width:150px}
+#nowText b{font-size:20px;color:var(--yellow)}
+#console.wide{grid-template-columns:minmax(0,1fr) 0}
+#console.wide aside{display:none}
+@media(max-width:760px){
+  #console{height:auto;min-height:100dvh;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto}
+  #stage{aspect-ratio:16/9}aside{grid-row:auto;grid-column:1}#card{padding:20px;gap:8px}#cardName{font-size:40px}#cardTop,#cardSub{font-size:16px}
+}
+
+/* phone */
+#phone{max-width:520px;margin:auto;padding:20px 18px 48px;display:grid;gap:26px;grid-template-columns:minmax(0,1fr)}
+#phone header{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+#phone header h1{font-size:30px}
+.row{display:flex;gap:10px}
+.row>button{flex:none}
+#paste{width:100%;min-height:68px;font-size:21px}
+#msg{min-height:1.4em;font-weight:700}
+#msg.bad{color:var(--red)}#msg.good{color:var(--yellow)}
+#pNow{border-top:2px solid var(--line);padding-top:18px}
+#pNow b{font-family:var(--show);font-weight:400;font-size:28px;color:var(--yellow)}
+#pList li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+#pList .n{font-family:var(--show);font-size:22px;color:var(--soft)}
+#pList .mine .n,#pList .mine b{color:var(--yellow)}
+@media(prefers-reduced-motion:reduce){#cardName.wipe{animation:none;color:var(--yellow);background:none}}
+</style>
+</head>
+<body>
+
+<main id="home" hidden>
+  <h1>Karaoke Queue</h1>
+  <form id="login">
+    <div><label for="user">Your name</label><input id="user" maxlength="24" autocomplete="username" required></div>
+    <div id="passBox" hidden><label for="pass">Admin password</label><input id="pass" type="password" autocomplete="current-password"></div>
+    <p id="loginMsg" role="alert" hidden></p>
+    <button class="main">Log in</button>
+  </form>
+</main>
+
+<main id="console" hidden>
+  <section id="stage">
+    <div id="playerBox" hidden><div id="player"></div></div>
+    <div id="card">
+      <p id="cardTop"></p><h1 id="cardName"></h1><p id="cardSub" class="soft"></p>
+      <button class="main" id="start">Start karaoke</button>
+    </div>
+  </section>
+  <aside>
+    <div id="join"><div id="qr"></div><div><p>Scan to add songs</p><p id="code"></p><p class="soft" id="cNet">Connecting…</p></div></div>
+    <ol id="list" aria-label="Up next"></ol>
+    <form id="addHere"><input id="cLink" aria-label="YouTube link" placeholder="Paste a YouTube link"><button>Add</button></form>
+  </aside>
+  <div id="bar">
+    <div id="nowText"><b class="clip" style="display:block"></b><span class="soft clip" style="display:block"></span></div>
+    <button id="toggle">Pause</button><button id="again">Restart</button><button id="skip">Skip</button>
+    <button id="wide">Hide queue</button><button id="full">Full screen</button><button id="clear">Clear queue</button><button id="cOut">Log out</button>
+  </div>
+</main>
+
+<main id="phone" hidden>
+  <header><div style="min-width:0"><h1>Add a song</h1><span class="soft" id="pNet">Connecting…</span></div><button id="pOut">Log out</button></header>
+  <div><label for="name">Your name</label><input id="name" maxlength="24" autocomplete="nickname" placeholder="So we can call you up"></div>
+  <form id="find">
+    <label for="q">1. Find it on YouTube</label>
+    <div class="row"><input id="q" placeholder="Song or artist" enterkeyhint="search"><button>Search</button></div>
+    <p class="soft" style="margin-top:8px">In YouTube, tap Share, then Copy link. Then come back here.</p>
+  </form>
+  <div>
+    <label>2. Send it to the console</label>
+    <button class="main" id="paste">Paste and send</button>
+    <form id="send" class="row" style="margin-top:10px"><input id="link" aria-label="YouTube link" placeholder="Or paste the link here" autocomplete="off"><button>Send</button></form>
+    <p id="msg" role="status" style="margin-top:10px"></p>
+  </div>
+  <section id="pNow"><p class="soft">Now singing</p><b id="pName"></b><p id="pTitle" class="clip"></p></section>
+  <section><h2 style="font-size:24px">Up next</h2><ol id="pList"></ol></section>
+</main>
+
+<script>
+'use strict';
+/* ===== YOUR SETTINGS ===== */
+const ADMIN_NAME = 'admin';            // logging in with this name opens the main console
+const ADMIN_PASSWORD = 'videoke-3238';  // change this; don't reuse a real password
+const ROOM = 'A9CZUKST46Q5P3M9';       // links phones to your console; keep it the same for everyone
+/* ========================= */
+// Free public message relays. Both are used at once, so one can be down.
+const BROKERS = window.KARAOKE_BROKERS || ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k,d){try{const v=localStorage.getItem('kq_'+k);return v===null?d:JSON.parse(v)}catch{return d}},
+  set(k,v){try{localStorage.setItem('kq_'+k,JSON.stringify(v))}catch{}}
+};
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>ABC[b%ABC.length]).join('');
+const clean = (s,n) => String(s??'').replace(/\s+/g,' ').trim().slice(0,n);
+const el = (tag,text,cls) => {const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+
+function videoId(text){
+  for(const raw of String(text||'').match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\/[^\s<>"]+/gi)||[]){
+    try{
+      const u=new URL(/^https?:/i.test(raw)?raw:'https://'+raw), p=u.pathname.split('/').filter(Boolean);
+      const id=/(^|\.)youtu\.be$/i.test(u.hostname)?p[0]:u.searchParams.get('v')||(/^(shorts|embed|live|v)$/.test(p[0])?p[1]:'');
+      if(/^[\w-]{11}$/.test(id||''))return id;
+    }catch{}
+  }
+  return null;
+}
+
+function connect(room,{isConsole,subs,onMessage,onNet}){
+  const base='karaoke-queue-v1/'+room+'/';
+  const clients=BROKERS.map((url,i)=>{
+    const c=mqtt.connect(url,{clientId:'kq_'+rand(16),keepalive:30,reconnectPeriod:2000,connectTimeout:10000,
+      ...(isConsole?{will:{topic:base+'up',payload:'0',qos:1,retain:true}}:{})});
+    c.on('connect',()=>{
+      c.subscribe(subs.map(s=>base+s),{qos:1});
+      if(isConsole)c.publish(base+'up','1',{qos:1,retain:true});
+      onNet(true,c);
+    });
+    c.on('close',()=>onNet(clients.some(x=>x.connected),null,i));
+    c.on('error',()=>{});
+    c.on('message',(t,m)=>onMessage(t.slice(base.length),m.toString(),i));
+    return c;
+  });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)clients.forEach(c=>{if(!c.connected&&!c.disconnecting)c.reconnect()})});
+  return {
+    send(topic,data,retain=false,only){
+      const s=typeof data==='string'?data:JSON.stringify(data);
+      (only?[only]:clients).forEach(c=>{if(c.connected||!retain)c.publish(base+topic,s,{qos:1,retain})});
+    },
+    end:()=>clients.forEach(c=>c.end()),
+    any:()=>clients.some(c=>c.connected)
+  };
+}
+
+/* ---------- console ---------- */
+function runConsole(){
+  $('console').hidden=false;
+  const room=ROOM, sid=rand(12);
+  let queue=store.get('queue',[]), now=store.get('now',null), started=false, player=null, ready=false, introTimer=0, errTimer=0, rev=0;
+  const seen=new Set();
+  const pageUrl=location.href.split(/[?#]/)[0], joinUrl=pageUrl+'?join';
+  const qr=qrcode(0,'M');qr.addData(joinUrl);qr.make();
+  $('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:12,scalable:true});
+  $('code').textContent=pageUrl.replace(/^https?:\/\//,'').replace(/(index\.html|\/)$/,'');
+
+  const net=connect(room,{isConsole:true,subs:['req','up','claim'],
+    onNet(on,c){if(!$('cNet'))return;$('cNet').textContent=on?'Ready for phones':'Reconnecting…';if(c){net.send('claim',sid,false,c);publish(c)}},
+    onMessage(t,m){
+      if(t==='up'){if(m==='0')net.send('up','1',true);return}
+      if(t==='claim'){if(m!==sid)moved();return}
+      if(m.length>2000)return;
+      let d;try{d=JSON.parse(m)}catch{return}
+      if(!d||typeof d.id!=='string'||d.id.length>40)return;
+      if(d.t==='add')add(d);
+      if(d.t==='remove'){
+        const hit=queue.find(s=>s.id===d.id&&s.by===d.by);
+        if(hit){queue=queue.filter(s=>s!==hit);changed()}
+      }
+    }});
+  // Only one main console at a time: the newest admin login takes over.
+  function moved(){
+    clearTimeout(introTimer);clearTimeout(errTimer);if(ready)player.stopVideo();
+    net.end();store.set('login',null);
+    document.body.replaceChildren(Object.assign(el('h1','The main console is now open on another screen.'),{style:'padding:8vw'}));
+  }
+  function publish(only){
+    rev=Math.max(rev+1,Date.now());
+    const f=s=>s&&{id:s.id,name:s.name,title:s.title,by:s.by,blocked:s.blocked};
+    net.send('state',{rev,now:f(now),queue:queue.map(f)},true,only);
+  }
+  function changed(){store.set('queue',queue);store.set('now',now);render();publish()}
+
+  function add(d){
+    if(!/^[\w-]{11}$/.test(d.vid||'')||seen.has(d.id)||queue.length>=200)return;
+    if(now?.id===d.id||queue.some(s=>s.id===d.id))return;
+    seen.add(d.id);
+    const song={id:d.id,vid:d.vid,name:clean(d.name,24)||'Guest',by:clean(d.by,40),title:'YouTube video'};
+    queue.push(song);
+    if(started&&!now)next();else changed();
+    lookup(song);
+  }
+  async function lookup(song){
+    const link=encodeURIComponent('https://www.youtube.com/watch?v='+song.vid);
+    for(const u of ['https://www.youtube.com/oembed?format=json&url='+link,'https://noembed.com/embed?url='+link]){
+      try{
+        const r=await fetch(u), refused=r.status===401||r.status===403;
+        const j=refused?{error:'401'}:await r.json();
+        if(j.title){song.title=clean(j.title,140);break}
+        if(/40[13]/.test(j.error||'')){song.blocked=true;break}
+      }catch{}
+    }
+    if(song===now||queue.includes(song))changed();
+  }
+
+  function card(top,name,sub,wipe){
+    $('playerBox').hidden=true;$('card').hidden=false;
+    $('cardTop').textContent=top;$('cardSub').textContent=sub;
+    const n=$('cardName');n.className='';n.textContent=name;void n.offsetWidth;if(wipe)n.className='wipe';
+    $('start').hidden=started;
+  }
+  function next(){
+    clearTimeout(introTimer);clearTimeout(errTimer);
+    if(ready)player.stopVideo();
+    now=queue.shift()||null;changed();
+    if(now)intro();else idle();
+  }
+  function idle(){card('The stage is free','Who’s next?','Scan the code to add a song.')}
+  function intro(){
+    card('Next singer',now.name,now.title,true);
+    introTimer=setTimeout(play,6000);
+  }
+  function play(){
+    if(!now)return;
+    if(!ready){introTimer=setTimeout(play,500);return}
+    $('card').hidden=true;$('playerBox').hidden=false;
+    player.loadVideoById(now.vid);
+  }
+  function failed(code){
+    if(!now)return;
+    if(code===153){card('YouTube can’t play from here','Open the hosted page','This file has to be opened from a web address (https), not from your computer’s folder.');return}
+    card('This video can’t play here',now.name,'Its owner doesn’t allow it, or it was removed. Try another version. Skipping…');
+    errTimer=setTimeout(next,6000);
+  }
+
+  $('start').onclick=()=>{
+    started=true;
+    const make=()=>{player=new YT.Player('player',{width:'100%',height:'100%',playerVars:{autoplay:1,playsinline:1,rel:0,origin:location.origin},
+      events:{onReady(){ready=true},onError(e){failed(e.data)},
+        onStateChange(e){
+          if(e.data===0&&now&&!$('playerBox').hidden)next();
+          $('toggle').textContent=e.data===2?'Play':'Pause';
+          if(e.data===1&&now&&now.title==='YouTube video'){const t=player.getVideoData?.().title;if(t){now.title=clean(t,140);changed()}}
+        }}})};
+    if(window.YT?.Player)make();
+    else{window.onYouTubeIframeAPIReady=make;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';
+      s.onerror=()=>card('No connection to YouTube','Check the internet','Then reload this page. Your queue is saved.');document.head.append(s)}
+    if(now){changed();intro()}else next();
+    awake();
+  };
+  async function awake(){try{await navigator.wakeLock?.request('screen')}catch{}}
+  document.addEventListener('visibilitychange',()=>{if(started&&!document.hidden)awake()});
+
+  $('toggle').onclick=()=>{if(ready&&!$('playerBox').hidden)player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
+  $('again').onclick=()=>{if(ready&&!$('playerBox').hidden){player.seekTo(0,true);player.playVideo()}};
+  $('skip').onclick=()=>{if(started&&now)next()};
+  $('wide').onclick=()=>{$('wide').textContent=$('console').classList.toggle('wide')?'Show queue':'Hide queue'};
+  $('full').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
+  $('clear').onclick=()=>{if(queue.length&&confirm('Remove every song that is waiting?')){queue=[];changed()}};
+  $('cOut').onclick=()=>{if(confirm('Log out? The music stops and this screen is no longer the main console.')){net.send('up','0',true);logout()}};
+  $('addHere').onsubmit=e=>{
+    e.preventDefault();const vid=videoId($('cLink').value);
+    if(!vid){$('cLink').value='';$('cLink').placeholder='That isn’t a YouTube video link';return}
+    add({id:rand(12),vid,name:'Host',by:'console'});$('cLink').value='';$('cLink').placeholder='Paste a YouTube link';
+  };
+
+  function render(){
+    const [b,s]=$('nowText').children;
+    b.textContent=now?now.name:'Nobody singing yet';s.textContent=now?now.title:'';
+    const L=$('list');L.replaceChildren();
+    if(!queue.length)L.append(Object.assign(el('li','No songs waiting.','soft'),{id:'empty'}));
+    queue.forEach((q,i)=>{
+      const li=el('li'),t=el('div'),a=el('div',null,'acts');
+      t.style.minWidth=0;t.append(Object.assign(el('b',q.name,'clip'),{style:'display:block'}),Object.assign(el('span',q.blocked?'May not play here: '+q.title:q.title,'soft clip'),{style:'display:block'}));
+      if(i){const up=el('button','↑');up.setAttribute('aria-label','Move '+q.name+' up');up.onclick=()=>{const k=queue.indexOf(q);if(k>0){queue.splice(k,1);queue.splice(k-1,0,q);changed()}};a.append(up)}
+      const x=el('button','✕');x.setAttribute('aria-label','Remove '+q.name);x.onclick=()=>{queue=queue.filter(s=>s!==q);changed()};a.append(x);
+      li.append(t,a);L.append(li);
+    });
+  }
+  card(now||queue.length?'Your queue is saved':'Ready when you are','Karaoke Queue','Tap Start once so songs can play by themselves.');
+  render();
+}
+
+/* ---------- phone ---------- */
+function runPhone(login){
+  const room=ROOM;
+  $('phone').hidden=false;
+  let me=store.get('me',null);if(!me){me=rand(12);store.set('me',me)}
+  let state={rev:0,now:null,queue:[]},pending=null,timer=0;const up={};
+  const guest='Guest '+(parseInt(me.replace(/\D/g,'')||'7',10)%90+10);
+  $('name').value=login?login.name:store.get('name','');
+  $('name').oninput=()=>{store.set('name',$('name').value);if(login){login.name=clean($('name').value,24)||login.name;store.set('login',login)}};
+  $('pOut').hidden=!login;$('pOut').onclick=logout;
+
+  const net=connect(room,{subs:['state','up'],
+    onNet(on,c,i){if(i!==undefined)delete up[i];status()},
+    onMessage(t,m,i){
+      if(t==='up'){up[i]=m==='1';status()}
+      if(t==='state'){let d;try{d=JSON.parse(m)}catch{return}
+        if(!d||!(d.rev>state.rev)||!Array.isArray(d.queue))return;
+        state=d;render();
+        if(pending&&(d.now?.id===pending.id||d.queue.some(s=>s.id===pending.id))){clearTimeout(timer);pending=null;$('link').value='';say('Sent! Your song is in the queue.','good')}
+      }
+    }});
+  function status(){$('pNet').textContent=!net?.any()?'Connecting…':Object.values(up).some(Boolean)?'Console is on':'Console is offline'}
+  function say(t,c=''){$('msg').textContent=t;$('msg').className=c}
+
+  function throwLink(text){
+    const name=clean($('name').value,24)||guest;
+    const vid=videoId(text);
+    if(!vid){say(text.trim()?'That isn’t a YouTube video link. In YouTube, tap Share, then Copy link.':'Nothing copied yet. In YouTube, tap Share, then Copy link.','bad');return}
+    if(pending?.vid!==vid)pending={id:rand(12),vid};
+    $('link').value='https://youtu.be/'+vid;
+    say('Sending…');
+    net.send('req',{t:'add',id:pending.id,vid,name,by:me});
+    clearTimeout(timer);
+    timer=setTimeout(()=>{if(pending)say('The console didn’t answer. Check that it’s open, then tap Send again.','bad')},8000);
+  }
+  $('paste').onclick=async()=>{
+    let t;try{t=await navigator.clipboard.readText()}catch{say('Your browser blocked pasting. Press and hold the box above, tap Paste, then Send.','bad');$('link').focus();return}
+    throwLink(t);
+  };
+  $('send').onsubmit=e=>{e.preventDefault();throwLink($('link').value)};
+  $('find').onsubmit=e=>{e.preventDefault();const q=clean($('q').value,100);if(!q){$('q').focus();return}
+    window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(/karaoke|videoke/i.test(q)?q:q+' karaoke'),'_blank','noopener')};
+
+  function render(){
+    $('pName').textContent=state.now?state.now.name:'Nobody yet';$('pTitle').textContent=state.now?state.now.title:'';
+    const L=$('pList');L.replaceChildren();
+    if(!state.queue.length)L.append(el('p','No songs waiting. Yours could be next.','soft'));
+    state.queue.forEach((s,i)=>{
+      const mine=s.by===me,li=el('li',null,mine?'mine':''),t=el('div');t.style.minWidth=0;
+      t.append(Object.assign(el('b',s.name,'clip'),{style:'display:block'}),Object.assign(el('span',s.blocked?'May not play. Try another version.':s.title,'soft clip'),{style:'display:block'}));
+      li.append(el('span',i+1,'n'),t);
+      if(mine){const x=el('button','Remove');x.onclick=()=>{x.disabled=true;net.send('req',{t:'remove',id:s.id,by:me})};li.append(x)}
+      L.append(li);
+    });
+  }
+  render();
+}
+
+/* ---------- start ---------- */
+function logout(){store.set('login',null);setTimeout(()=>location.reload(),300)}
+const isAdmin=n=>n.toLowerCase()===ADMIN_NAME.toLowerCase();
+function enter(login){$('home').hidden=true;login.admin?runConsole():runPhone(login)}
+const saved=store.get('login',null);
+if(!window.mqtt||!window.qrcode){document.body.textContent='Couldn’t load the app. Check your internet connection and reload.'}
+else if(new URLSearchParams(location.search).has('join'))runPhone(null); // scanned the QR: straight in
+else if(saved&&(saved.admin?saved.pass===ADMIN_PASSWORD:saved.name))enter(saved);
+else{
+  $('home').hidden=false;
+  $('user').oninput=()=>{$('passBox').hidden=!isAdmin(clean($('user').value,24))};
+  $('login').onsubmit=e=>{
+    e.preventDefault();
+    const name=clean($('user').value,24),bad=t=>{$('loginMsg').hidden=false;$('loginMsg').textContent=t};
+    if(!name)return bad('Enter your name.');
+    let login={name};
+    if(isAdmin(name)){
+      $('passBox').hidden=false;
+      if($('pass').value!==ADMIN_PASSWORD){$('pass').focus();return bad($('pass').value?'Wrong admin password.':'Enter the admin password.')}
+      login={admin:true,name,pass:ADMIN_PASSWORD};
+    }
+    store.set('login',login);enter(login);
+  };
+}
+</script>
+</body>
+</html>
