@@ -95,7 +95,7 @@ function searchSongs_(q) {
   if (!/karaoke|videoke/i.test(q)) q += ' karaoke';
   // Repeat searches come from the cache for 6 hours, which saves the daily search allowance.
   const cache = CacheService.getScriptCache();
-  const key = 's1_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, q.toLowerCase(), Utilities.Charset.UTF_8));
+  const key = 's2_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, q.toLowerCase(), Utilities.Charset.UTF_8));
   const saved = cache.get(key);
   if (saved) return JSON.parse(saved);
 
@@ -105,13 +105,43 @@ function searchSongs_(q) {
   if (!ids.length) return [];
 
   const byId = {};
-  (YouTube.Videos.list('snippet,contentDetails', { id: ids.join(','), maxResults: 15 }).items || []).forEach(function (v) { byId[v.id] = v; });
+  (YouTube.Videos.list('snippet,contentDetails,statistics', { id: ids.join(','), maxResults: 15 }).items || []).forEach(function (v) { byId[v.id] = v; });
+  const icons = icons_(Object.keys(byId).map(function (id) { return byId[id].snippet.channelId; }));
   const items = ids.filter(function (id) { return byId[id]; }).map(function (id) {
     const v = byId[id];
-    return { id: id, title: v.snippet.title, channel: v.snippet.channelTitle, length: length_(v.contentDetails.duration) };
+    return {
+      id: id, title: v.snippet.title, channel: v.snippet.channelTitle, length: length_(v.contentDetails.duration),
+      views: short_((v.statistics || {}).viewCount), age: age_(v.snippet.publishedAt), icon: icons[v.snippet.channelId] || ''
+    };
   });
   cache.put(key, JSON.stringify(items), 21600);
   return items;
+}
+
+// Channel pictures. Search still works without them.
+function icons_(channelIds) {
+  const out = {};
+  try {
+    const ids = channelIds.filter(function (c, i) { return c && channelIds.indexOf(c) === i; });
+    (YouTube.Channels.list('snippet', { id: ids.join(','), maxResults: 50 }).items || []).forEach(function (c) { out[c.id] = c.snippet.thumbnails.default.url; });
+  } catch (err) {
+    console.warn(err);
+  }
+  return out;
+}
+
+function short_(n) { // 117432 -> 117K
+  if (n === undefined || n === null) return '';
+  n = Number(n);
+  const cut = function (x) { return x < 10 ? Math.floor(x * 10) / 10 : Math.floor(x); };
+  return n >= 1e9 ? cut(n / 1e9) + 'B' : n >= 1e6 ? cut(n / 1e6) + 'M' : n >= 1e3 ? cut(n / 1e3) + 'K' : String(n);
+}
+
+function age_(iso) {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+  if (isNaN(days)) return '';
+  const say = function (n, unit) { return n + ' ' + unit + (n === 1 ? '' : 's') + ' ago'; };
+  return days < 1 ? 'today' : days < 30 ? say(days, 'day') : days < 365 ? say(Math.floor(days / 30), 'month') : say(Math.floor(days / 365), 'year');
 }
 
 function length_(iso) {
