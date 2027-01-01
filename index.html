@@ -60,13 +60,13 @@ aside{grid-row:1/4;grid-column:2;background:var(--deep);display:flex;flex-direct
 #strip{display:flex;align-items:center;gap:14px;height:86px;padding:0 18px;background:var(--deep);min-width:0}
 #strip h2{font-size:22px;flex:none}
 #list{display:flex;gap:10px;overflow-x:auto;flex:1;min-width:0;height:100%;align-items:center;scrollbar-width:thin}
-#list li{position:relative;flex:0 0 250px;height:62px;display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;background:var(--blue);border-radius:8px;overflow:hidden;padding-right:10px}
+#list li{position:relative;flex:0 0 290px;height:62px;display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;background:var(--blue);border-radius:8px;overflow:hidden;padding-right:10px}
 #list li.soft{display:block;height:auto;flex:1;background:none}
 #list img{width:84px;height:62px;object-fit:cover;display:block}
 #list .soft{font-size:14px}
 #list .acts{position:absolute;inset:0 0 0 auto;display:flex;gap:6px;align-items:center;padding:0 8px;background:var(--blue);opacity:0}
 #list li:hover .acts,#list li:focus-within .acts{opacity:1}
-@media(hover:none){#list li{flex-basis:340px;padding-right:104px}#list .acts{opacity:1}}
+@media(hover:none){#list li{flex-basis:390px;padding-right:152px}#list .acts{opacity:1}}
 #playedBox{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 18px 0}
 #cPlayed{overflow:auto;flex:1}
 #cPlayed li{padding:13px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
@@ -432,16 +432,24 @@ function runConsole(){
   function render(){
     const [b,s]=$('nowText').children;
     b.textContent=now?now.name:'Nobody singing yet';s.textContent=now?now.title:'';
-    const L=$('list');L.replaceChildren();
+    const L=$('list'),at=L.scrollLeft;L.replaceChildren();
     if(!queue.length)L.append(el('li','No songs waiting. Scan the code or search to add one.','soft'));
     queue.forEach((q,i)=>{
       const li=el('li'),img=el('img'),t=el('div'),a=el('div',null,'acts');
       img.src='https://i.ytimg.com/vi/'+q.vid+'/mqdefault.jpg';img.alt='';li.title=q.name+': '+q.title;
       t.style.minWidth=0;t.append(Object.assign(el('b',(i+1)+'. '+q.name,'clip'),{style:'display:block'}),Object.assign(el('span',q.blocked?'May not play here: '+q.title:q.title,'soft clip'),{style:'display:block'}));
-      if(i){const up=el('button','←');up.title='Sing earlier';up.setAttribute('aria-label','Move '+q.name+' earlier');up.onclick=()=>{const k=queue.indexOf(q);if(k>0){queue.splice(k,1);queue.splice(k-1,0,q);changed()}};a.append(up)}
+      const bump=(label,sign,step,off)=>{
+        const b=el('button',sign);b.title=label;b.disabled=off;b.dataset.k=q.id+step;b.setAttribute('aria-label',label+': '+q.name);
+        b.onclick=()=>{const k=queue.indexOf(q),to=k+step;if(k<0||to<0||to>=queue.length)return;
+          queue.splice(k,1);queue.splice(to,0,q);changed();
+          const again=L.querySelector('[data-k="'+q.id+step+'"]');(again.disabled?again.parentNode.querySelector('button:enabled'):again)?.focus(); // ready for another bump
+          again.closest('li').scrollIntoView({block:'nearest',inline:'nearest'})};
+        a.append(b)};
+      bump('Bump up','←',-1,i===0);bump('Bump down','→',1,i===queue.length-1);
       const x=el('button','✕');x.title='Remove';x.setAttribute('aria-label','Remove '+q.name);x.onclick=()=>{queue=queue.filter(s=>s!==q);changed()};a.append(x);
       li.append(img,t,a);L.append(li);
     });
+    L.scrollLeft=at;
   }
   card(now||queue.length?'Your queue is saved':'Ready when you are','Karaoke Queue','Tap Start once so songs can play by themselves.');
   render();renderPlayed();
