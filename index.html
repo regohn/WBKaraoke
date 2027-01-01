@@ -190,7 +190,7 @@ const ROOM = 'A9CZUKST46Q5P3M9';       // links phones to your console; keep it 
 const SEARCH_URL = window.KARAOKE_SEARCH || 'https://script.google.com/macros/s/AKfycbxvCD7dDK9YbucSTj3yMVXICBKG5R6V7TFsAEGNmkpNJFbGulC0g3O_sI6aAqi4dnH-/exec';  // Apps Script web app URL (ends in /exec) for in-app search
 /* ========================= */
 // Free public message relays, all used at once, so any of them can be down.
-const BROKERS = window.KARAOKE_BROKERS || ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+const BROKERS = window.KARAOKE_BROKERS || ['wss://test.mosquitto.org:8081/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const $ = id => document.getElementById(id);
 const store = {
   get(k,d){try{const v=localStorage.getItem('kq_'+k);return v===null?d:JSON.parse(v)}catch{return d}},
@@ -215,7 +215,7 @@ function videoId(text){
 function connect(room,{isConsole,subs,onMessage,onNet}){
   const base='karaoke-queue-v1/'+room+'/';
   const clients=BROKERS.map((url,i)=>{
-    const c=mqtt.connect(url,{clientId:'kq_'+rand(16),keepalive:60,reconnectPeriod:2000,connectTimeout:10000,
+    const c=mqtt.connect(url,{clientId:'kq_'+rand(16),keepalive:60,reconnectPeriod:2000,connectTimeout:25000,
       ...(isConsole?{will:{topic:base+'up',payload:'0',qos:1,retain:true}}:{})});
     c.on('connect',()=>{
       c.subscribe(subs.map(s=>base+s),{qos:1});
