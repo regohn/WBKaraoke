@@ -54,8 +54,8 @@ aside{grid-row:1/4;grid-column:2;background:var(--deep);display:flex;flex-direct
 #qr{flex:none;width:clamp(104px,8vw,150px);background:#fff;border-radius:8px;overflow:hidden}
 #qr svg{display:block;width:100%;height:auto}
 #code{font-size:15px;overflow-wrap:anywhere;color:var(--yellow)}
-#tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 18px 4px}
-#tabs button{min-height:42px;padding:6px}
+#tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 18px 4px}
+#tabs button{min-height:42px;padding:6px 2px;font-size:15px}
 #tabs [aria-pressed=true]{background:#fff;border-color:#fff;color:var(--ink)}
 #strip{display:flex;align-items:center;gap:14px;height:86px;padding:0 18px;background:var(--deep);min-width:0}
 #strip h2{font-size:22px;flex:none}
@@ -67,14 +67,14 @@ aside{grid-row:1/4;grid-column:2;background:var(--deep);display:flex;flex-direct
 #list .acts{position:absolute;inset:0 0 0 auto;display:flex;gap:6px;align-items:center;padding:0 8px;background:var(--blue);opacity:0}
 #list li:hover .acts,#list li:focus-within .acts{opacity:1}
 @media(hover:none){#list li{flex-basis:390px;padding-right:152px}#list .acts{opacity:1}}
-#playedBox{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 18px 0}
-#cPlayed{overflow:auto;flex:1}
-#cPlayed li{padding:13px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
+#playedBox,#savedBox{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 18px 0}
+#cPlayed,#cSaved{overflow:auto;flex:1}
+#cPlayed li,#cSaved li{padding:13px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
 #list b{font-size:17px}
 #list button{min-height:40px;min-width:40px;padding:4px 10px}
-#cPlayed b{font-size:21px}
-#cPlayed button{min-height:40px;min-width:40px;padding:4px 10px}
-#cPlayed .acts{display:flex;gap:6px}
+#cPlayed b,#cSaved b{font-size:21px}
+#cPlayed button,#cSaved button{min-height:40px;min-width:40px;padding:4px 10px}
+#cPlayed .acts,#cSaved .acts{display:flex;gap:6px}
 #searchBox{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 18px 0}
 #cFind{display:grid;gap:8px}#cMsg{padding:8px 0 0}#cMsg:empty{display:none}
 #cResults{overflow:auto;flex:1}
@@ -97,13 +97,13 @@ aside{grid-row:1/4;grid-column:2;background:var(--deep);display:flex;flex-direct
 .row>button{flex:none}
 #paste{width:100%}
 #findMsg{margin-top:10px}#findMsg:empty{display:none}
-#byLink>*+*,#before>*+*{margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:32px}
-#results li,#pPlayed li,#cResults li{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:128px minmax(0,1fr);gap:10px 12px}
-#results img,#pPlayed img,#cResults img{width:128px;height:72px;object-fit:cover;border-radius:6px;background:var(--deep);display:block}
-#results .t,#pPlayed .t,#cResults .t{font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#results .acts,#pPlayed .acts,#cResults .acts{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#cResults .acts{grid-template-columns:1fr}#cResults .acts button{min-height:42px;padding:6px}
-#results iframe,#pPlayed iframe{grid-column:1/3;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:6px;background:#000}
+#byLink>*+*,#before>*+*,#saved>*+*{margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:32px}
+#results li,#pPlayed li,#pSaved li,#cResults li{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:128px minmax(0,1fr);gap:10px 12px}
+#results img,#pPlayed img,#pSaved img,#cResults img{width:128px;height:72px;object-fit:cover;border-radius:6px;background:var(--deep);display:block}
+#results .t,#pPlayed .t,#pSaved .t,#cResults .t{font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#results .acts,#pPlayed .acts,#pSaved .acts,#cResults .acts{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#cResults .acts.one{grid-template-columns:1fr}#cResults .acts button{min-height:42px;padding:6px}
+#results iframe,#pPlayed iframe,#pSaved iframe{grid-column:1/3;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:6px;background:#000}
 #msg{min-height:1.4em;font-weight:700}
 #msg.bad{color:var(--red)}#msg.good{color:var(--yellow)}
 #pNow{border-top:2px solid var(--line);padding-top:18px}
@@ -137,7 +137,7 @@ aside{grid-row:1/4;grid-column:2;background:var(--deep);display:flex;flex-direct
   </section>
   <aside>
     <div id="join"><div id="qr"></div><div><p>Scan to add songs</p><p id="code"></p><p class="soft" id="cNet">Connecting…</p></div></div>
-    <div id="tabs"><button id="tabFind" aria-pressed="true">Search</button><button id="tabPlayed" aria-pressed="false">Played</button></div>
+    <div id="tabs"><button id="tabFind" aria-pressed="true">Search</button><button id="tabPlayed" aria-pressed="false">Played</button><button id="tabSaved" aria-pressed="false">Saved</button></div>
     <div id="searchBox">
       <form id="cFind">
         <div class="row"><input id="cQ" aria-label="Find a song" placeholder="Song, artist or YouTube link" autocomplete="off"><button class="main">Search</button></div>
@@ -147,6 +147,7 @@ aside{grid-row:1/4;grid-column:2;background:var(--deep);display:flex;flex-direct
       <ol id="cResults"></ol>
     </div>
     <div id="playedBox" hidden><input id="cFilter" aria-label="Find a played song" placeholder="Find a played song"><ol id="cPlayed" aria-label="Played songs"></ol></div>
+    <div id="savedBox" hidden><input id="sFilter" aria-label="Find a saved song" placeholder="Find a saved song"><ol id="cSaved" aria-label="Saved songs"></ol></div>
   </aside>
   <div id="bar">
     <div id="nowText"><b class="clip" style="display:block"></b><span class="soft clip" style="display:block"></span></div>
@@ -170,6 +171,11 @@ aside{grid-row:1/4;grid-column:2;background:var(--deep);display:flex;flex-direct
     <summary id="beforeSum"></summary>
     <input id="pFilter" aria-label="Find a played song" placeholder="Find a played song" autocomplete="off">
     <ol id="pPlayed"></ol>
+  </details>
+  <details id="saved" hidden>
+    <summary id="savedSum"></summary>
+    <input id="vFilter" aria-label="Find a saved song" placeholder="Find a saved song" autocomplete="off">
+    <ol id="pSaved"></ol>
   </details>
   <details id="byLink">
     <summary>Have a YouTube link?</summary>
@@ -245,12 +251,36 @@ function readPlayed(d){
     .map(x=>({vid:x.vid,title:clean(x.title,140)||'YouTube video',name:clean(x.name,24),n:Math.max(1,x.n|0)}))};
 }
 const sungBy=x=>(x.n>1?'Played '+x.n+' times, last by ':'Sung by ')+(x.name||'a guest');
-// Songs already sung here (hits) come first, then YouTube. Never throws.
+// The saved song database (a Google Sheet, through the same Apps Script).
+const songs={list:store.get('songs',[]),ready:false,at:0};
+async function loadSongs(){
+  if(!SEARCH_URL||Date.now()-songs.at<60000)return;
+  songs.at=Date.now();
+  try{
+    const d=await (await fetch(SEARCH_URL+'?songs=1')).json();
+    if(!Array.isArray(d.songs))return;
+    songs.list=d.songs.filter(x=>x&&/^[\w-]{11}$/.test(x.vid)).map(x=>({vid:x.vid,title:clean(x.title,140),name:clean(x.channel,60),length:clean(x.length,10)}));
+    songs.ready=true;store.set('songs',songs.list);
+  }catch{songs.at=0}
+}
+async function changeSong(action,vid){ // true when the database confirms it
+  try{const d=await (await fetch(SEARCH_URL,{method:'POST',body:JSON.stringify({pin:ADMIN_PIN,action,vid})})).json();if(!d.ok)return false}catch{return false}
+  songs.at=0;await loadSongs();return true;
+}
+const isSaved=vid=>songs.list.some(x=>x.vid===vid);
+const savedNote=x=>['Saved',x.length,x.name].filter(Boolean).join(', ');
+// Saved songs first, then songs played here before.
+function localHits(q,played){
+  const a=songs.list.filter(x=>matches(x,q)).map(x=>({id:x.vid,vid:x.vid,title:x.title,note:savedNote(x)}));
+  const b=played.filter(x=>matches(x,q)&&!a.some(y=>y.vid===x.vid)).map(x=>({id:x.vid,vid:x.vid,title:x.title,note:sungBy(x)}));
+  return [...a,...b].slice(0,8);
+}
+// Songs already known here (hits) come first, then YouTube. Never throws.
 async function searchSongs(q,hits){
   let d;try{d=await (await fetch(SEARCH_URL+'?q='+encodeURIComponent(q))).json()}catch{d={}}
   if(!Array.isArray(d.items))return {items:[],failed:true,msg:d.error==='quota'?'Today’s song searches are used up. You can still paste a YouTube link.':'Search didn’t work. Try again, or paste a YouTube link.'};
   const items=d.items.filter(v=>/^[\w-]{11}$/.test(v.id)&&!hits.some(x=>x.vid===v.id));
-  return {items,msg:items.length?(hits.length?'Played before, then results from YouTube':'Results from YouTube'):hits.length?'Played before':'No karaoke videos found. Try the artist’s name too.'};
+  return {items,msg:items.length?(hits.length?'Your songs first, then results from YouTube':'Results from YouTube'):hits.length?'From your songs':'No karaoke videos found. Try the artist’s name too.'};
 }
 function songRow(v){
   const li=el('li'),img=el('img'),t=el('div'),a=el('div',null,'acts');
@@ -315,6 +345,29 @@ function runConsole(){
     lastNoted=song.id;
     savePlayed([{vid:song.vid,title:song.title==='YouTube video'&&old?old.title:song.title,name:song.name,n:(old?.n||0)+(again?0:1)},...played.items.filter(x=>x!==old)]);
   }
+  function saveBtn(vid){
+    const b=el('button');
+    const show=()=>{const y=isSaved(vid);b.textContent=y?'Saved':'Save';b.disabled=y};
+    b.title='Save to the song database';show();
+    b.onclick=async()=>{b.disabled=true;b.textContent='Saving…';
+      if(await changeSong('save',vid)){show();renderPlayed();renderSaved()}else{b.disabled=false;b.textContent='Try again'}};
+    return b;
+  }
+  function renderSaved(){
+    $('tabSaved').textContent='Saved'+(songs.list.length?' ('+songs.list.length+')':'');
+    const L=$('cSaved'),show=songs.list.filter(x=>matches(x,$('sFilter').value));L.replaceChildren();
+    $('sFilter').hidden=!songs.list.length;
+    if(!show.length)L.append(el('li',songs.list.length?'No saved song matches that.':songs.ready?'No saved songs yet. Tap Save on any search result or played song.':'The song database isn’t connected yet.','soft'));
+    show.forEach(x=>{
+      const li=el('li'),t=el('div'),a=el('div',null,'acts'),plus=el('button','Add'),del=el('button','✕');t.style.minWidth=0;
+      t.append(Object.assign(el('b',x.title,'clip'),{style:'display:block;font-size:17px'}),Object.assign(el('span',[x.length,x.name].filter(Boolean).join(', '),'soft clip'),{style:'display:block'}));
+      plus.setAttribute('aria-label','Add '+x.title);plus.onclick=()=>addHere(x.vid,plus);
+      del.setAttribute('aria-label','Remove '+x.title+' from saved songs');
+      del.onclick=async()=>{if(!confirm('Remove “'+x.title+'” from the song database?'))return;del.disabled=true;
+        if(await changeSong('remove',x.vid)){renderSaved();renderPlayed()}else{del.disabled=false;del.textContent='Try again'}};
+      a.append(plus);if(songs.ready)a.append(del);li.append(t,a);L.append(li);
+    });
+  }
   function renderPlayed(){
     $('tabPlayed').textContent='Played'+(played.items.length?' ('+played.items.length+')':'');
     const L=$('cPlayed'),q=$('cFilter').value,show=played.items.filter(x=>matches(x,q));L.replaceChildren();
@@ -326,11 +379,13 @@ function runConsole(){
       plus.setAttribute('aria-label','Add '+x.title+' again');
       plus.onclick=()=>addHere(x.vid,plus);
       del.setAttribute('aria-label','Forget '+x.title);del.onclick=()=>savePlayed(played.items.filter(y=>y.vid!==x.vid));
-      a.append(plus,del);li.append(t,a);L.append(li);
+      a.append(plus);if(songs.ready)a.append(saveBtn(x.vid));a.append(del);li.append(t,a);L.append(li);
     });
   }
-  function tab(p){$('searchBox').hidden=p;$('playedBox').hidden=!p;$('tabFind').setAttribute('aria-pressed',!p);$('tabPlayed').setAttribute('aria-pressed',p)}
-  $('tabFind').onclick=()=>tab(false);$('tabPlayed').onclick=()=>tab(true);$('cFilter').oninput=renderPlayed;
+  function tab(k){for(const [t,b] of [['tabFind','searchBox'],['tabPlayed','playedBox'],['tabSaved','savedBox']]){$(b).hidden=t!==k;$(t).setAttribute('aria-pressed',t===k)}}
+  for(const t of ['tabFind','tabPlayed','tabSaved'])$(t).onclick=()=>tab(t);
+  $('tabSaved').addEventListener('click',()=>loadSongs().then(renderSaved));$('sFilter').oninput=renderSaved;
+  $('cFilter').oninput=renderPlayed;
 
   function add(d){
     if(!/^[\w-]{11}$/.test(d.vid||'')||seen.has(d.id)||queue.length>=200)return;
@@ -422,9 +477,9 @@ function runConsole(){
     const q=clean($('cQ').value,200),vid=videoId(q),n=++searchNo;if(!q){$('cQ').focus();return}
     const L=$('cResults');L.replaceChildren();
     if(vid){addHere(vid);$('cQ').value='';$('cMsg').textContent='Added to the queue.';return}
-    const show=v=>{const {li,a}=songRow(v),b=el('button','Add','main');b.setAttribute('aria-label','Add '+v.title);b.onclick=()=>addHere(v.id,b);a.append(b);L.append(li)};
-    const hits=played.items.filter(x=>matches(x,q)).slice(0,5);
-    $('cMsg').textContent='Searching…';hits.forEach(x=>show({id:x.vid,title:x.title,note:sungBy(x)}));
+    const show=v=>{const {li,a}=songRow(v),b=el('button','Add','main');b.setAttribute('aria-label','Add '+v.title);b.onclick=()=>addHere(v.id,b);if(songs.ready)a.append(saveBtn(v.id));else a.classList.add('one');a.append(b);L.append(li)};
+    const hits=localHits(q,played.items);
+    $('cMsg').textContent='Searching…';hits.forEach(show);
     const res=await searchSongs(q,hits);if(n!==searchNo)return;
     $('cMsg').textContent=res.msg;res.items.forEach(show);
   };
@@ -452,7 +507,8 @@ function runConsole(){
     L.scrollLeft=at;
   }
   card(now||queue.length?'Your queue is saved':'Ready when you are','Karaoke Queue','Tap Start once so songs can play by themselves.');
-  render();renderPlayed();
+  render();renderPlayed();renderSaved();
+  loadSongs().then(()=>{renderPlayed();renderSaved()});
 }
 
 /* ---------- phone ---------- */
@@ -510,8 +566,8 @@ function runPhone(){
       useLink('YouTube opened in a new tab. Copy the song’s link, then paste it below.');return;
     }
     $('q').blur();const n=++searchNo;$('results').replaceChildren();found('Searching…');
-    const hits=played.items.filter(x=>matches(x,q)).slice(0,5); // songs already sung here come first
-    hits.forEach(x=>showResult({id:x.vid,title:x.title,note:sungBy(x)},$('results')));
+    const hits=localHits(q,played.items); // saved and already played songs come first
+    hits.forEach(x=>showResult(x,$('results')));loadSongs().then(showSaved);
     const {items,msg,failed}=await searchSongs(q,hits);
     if(n!==searchNo)return;
     if(failed)return useLink(msg);
@@ -527,13 +583,23 @@ function runPhone(){
     if(!show.length)$('pPlayed').append(el('p','No played song matches that.','soft'));
     show.forEach(x=>showResult({id:x.vid,title:x.title,note:sungBy(x)},$('pPlayed')));
   }
+  function showSaved(){
+    const L=$('pSaved');$('saved').hidden=!songs.list.length;$('savedSum').textContent='Saved songs ('+songs.list.length+')';
+    if(L.querySelector('iframe'))return;
+    L.replaceChildren();
+    const show=songs.list.filter(x=>matches(x,$('vFilter').value));
+    if(!show.length)L.append(el('p','No saved song matches that.','soft'));
+    show.slice(0,100).forEach(x=>showResult({id:x.vid,title:x.title,note:[x.length,x.name].filter(Boolean).join(', ')},L));
+    if(show.length>100)L.append(el('p','Showing 100. Type a title to find more.','soft'));
+  }
+  $('vFilter').oninput=()=>{$('pSaved').querySelector('iframe')?.remove();showSaved()};
   $('pFilter').oninput=()=>{$('pPlayed').querySelector('iframe')?.remove();showPlayed()};
   function showResult(v,list){
     const {li,a}=songRow(v),pre=el('button','Preview'),add=el('button','Add','main');
     pre.onclick=()=>{
       const open=li.querySelector('iframe');
-      document.querySelectorAll('#results iframe,#pPlayed iframe').forEach(f=>{f.parentNode.querySelector('.acts button').textContent='Preview';f.remove()});
-      if(open){if(list===$('pPlayed'))showPlayed();return}
+      document.querySelectorAll('#results iframe,#pPlayed iframe,#pSaved iframe').forEach(f=>{f.parentNode.querySelector('.acts button').textContent='Preview';f.remove()});
+      if(open){if(list===$('pPlayed'))showPlayed();if(list===$('pSaved'))showSaved();return}
       const f=el('iframe');f.title='Preview: '+v.title;f.allow='autoplay; encrypted-media; fullscreen';
       f.src='https://www.youtube.com/embed/'+v.id+'?autoplay=1&playsinline=1&rel=0';
       li.insertBefore(f,a);pre.textContent='Close preview';
@@ -558,7 +624,7 @@ function runPhone(){
       L.append(li);
     });
   }
-  render();
+  render();showSaved();loadSongs().then(showSaved);
 }
 
 /* ---------- start ---------- */
